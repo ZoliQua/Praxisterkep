@@ -257,128 +257,43 @@
         [
           "/elemzo.html#csoport-national",
           "analysis.group.national",
-          "group"
-        ],
-        [
-          "/elemzo.html#statisztika",
-          "analysis.toc.statisztika"
-        ],
-        [
-          "/elemzo.html#osszevetes",
-          "analysis.toc.osszevetes"
-        ],
-        [
-          "/elemzo.html#lefedettseg",
-          "analysis.toc.lefedettseg"
+          "desc",
+          "nav.part.national"
         ],
         [
           "/elemzo.html#csoport-changes",
           "analysis.group.changes",
-          "group"
-        ],
-        [
-          "/elemzo.html#valtozas-ev",
-          "analysis.toc.valtozas-ev"
-        ],
-        [
-          "/elemzo.html#valtozas-ho",
-          "analysis.toc.valtozas-ho"
+          "desc",
+          "nav.part.changes"
         ],
         [
           "/elemzo.html#csoport-future",
           "analysis.group.future",
-          "group"
-        ],
-        [
-          "/elemzo.html#kockazat",
-          "analysis.toc.kockazat"
-        ],
-        [
-          "/elemzo.html#tulel",
-          "analysis.toc.tulel"
-        ],
-        [
-          "/elemzo.html#elorejelzes",
-          "analysis.toc.elorejelzes"
-        ],
-        [
-          "/elemzo.html#tamogatasok",
-          "analysis.toc.tamogatasok"
+          "desc",
+          "nav.part.future"
         ],
         [
           "/elemzo.html#csoport-districts",
           "analysis.group.districts",
-          "group"
-        ],
-        [
-          "/elemzo.html#jarasok",
-          "analysis.toc.jarasok"
-        ],
-        [
-          "/elemzo.html#halalozas",
-          "analysis.toc.halalozas"
-        ],
-        [
-          "/elemzo.html#jovedelem",
-          "analysis.toc.jovedelem"
-        ],
-        [
-          "/elemzo.html#allaskeresok",
-          "analysis.toc.allaskeresok"
-        ],
-        [
-          "/elemzo.html#nepesseg",
-          "analysis.toc.nepesseg"
-        ],
-        [
-          "/elemzo.html#nepszamlalas",
-          "analysis.toc.nepszamlalas"
-        ],
-        [
-          "/elemzo.html#osszefuggesek",
-          "analysis.toc.osszefuggesek"
+          "desc",
+          "nav.part.districts"
         ],
         [
           "/elemzo.html#csoport-access",
           "analysis.group.access",
-          "group"
-        ],
-        [
-          "/elemzo.html#ugyelet",
-          "analysis.toc.ugyelet"
-        ],
-        [
-          "/elemzo.html#tavolsag",
-          "analysis.toc.tavolsag"
-        ],
-        [
-          "/elemzo.html#menetido",
-          "analysis.toc.menetido"
-        ],
-        [
-          "/elemzo.html#surgosseg",
-          "analysis.toc.surgosseg"
-        ],
-        [
-          "/elemzo.html#busz",
-          "analysis.toc.busz"
+          "desc",
+          "nav.part.access"
         ],
         [
           "/elemzo.html#csoport-settlements",
           "analysis.group.settlements",
-          "group"
+          "desc",
+          "nav.part.settlements"
         ],
         [
-          "/elemzo.html#index",
-          "analysis.toc.index"
-        ],
-        [
-          "/elemzo.html#keresztmetszet",
-          "analysis.toc.keresztmetszet"
-        ],
-        [
-          "/elemzo.html#hianyteruletek",
-          "analysis.toc.hianyteruletek"
+          "/elemzo.html",
+          "nav.analysisAll",
+          "all"
         ]
       ]
     },

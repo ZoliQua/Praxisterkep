@@ -52,7 +52,16 @@
     "districtVulnerable": "A legveszélyeztetettebb járások",
     "europe": "Európa",
     "internal": "Belső",
-    "internalTitle": "Vissza a belső elemző oldalra (belso.praxisterkep.hu)"
+    "internalTitle": "Vissza a belső elemző oldalra (belso.praxisterkep.hu)",
+    "analysisAll": "Összes elemzés",
+    "part": {
+      "national": "trendek, háziorvos és fogorvos, lefedettség",
+      "changes": "évről évre, hónapról hónapra",
+      "future": "kockázat, túlélés, egy év múlva, támogatások",
+      "districts": "halálozás, jövedelem, népesség, összefüggések",
+      "access": "ügyelet és mentő, távolság, menetidő, busz",
+      "settlements": "összetett index, keresztmetszetek, hiányterületek"
+    }
   },
   "theme": {
     "toLight": "Világos mód",
