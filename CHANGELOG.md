@@ -5,6 +5,25 @@ A projekt nevezetes változásai. A formátum a
 verziószámozás a [Semantic Versioning](https://semver.org/lang/hu/) szerint
 történik. Minden verzióhoz git-címke (`vX.Y.Z`) tartozik.
 
+## [1.60.3] - 2026-12-15
+
+### Javítva
+- **Kömlő, Komoró, Kömörő** — a négy településnév közül kettő-kettő ékezet
+  nélkül ugyanaz (Komló–Kömlő, Komoró–Kömörő), és a feldolgozás egy része
+  ékezet nélküli névvel párosított. Ezért Kömlő (Heves) Komló koordinátáját,
+  menetidejét, rendelőit, gyógyszertárait és buszmegállóit kapta, Kömörő
+  pedig Komoró rendelőjét és gyógyszertárát, Komoró koordinátája pedig
+  Kömörőé volt. Mostantól a település pontja a KSH-kód szerint, minden más
+  a pontos név szerint párosul; ha a névjegyzékben új ilyen pár jelenne meg,
+  a feldolgozás megáll.
+- **Havi adatfrissítés** — a KSH TIMEA katalógusa egy mutatónál üresen
+  hagyta a települési évek mezőjét, az NFSZ szervere pedig hiányos
+  tanúsítványláncot küld; mindkettő miatt elakadt a decemberi frissítés.
+  A hiányzó éveket a feldolgozás a legutóbbi archivált katalógusból veszi,
+  az NFSZ-kapcsolat pedig a hiányzó köztes tanúsítvánnyal, ellenőrzötten
+  épül fel. A jövedelem-, népmozgalmi és álláskereső-adatok így frissültek.
+- A menetidők a 2026. december 14-i OpenStreetMap-úthálózatból készültek.
+
 ## [1.60.2] - 2026-11-26
 
 ### Javítva
