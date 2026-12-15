@@ -34,9 +34,30 @@ ROMAN = {
 }
 
 
+# Gazetteer names that fold onto one key: Komló and Kömlő, Komoró and Kömörő.
+# KshRef checks this against the gazetteer on every load and fails if KSH ever
+# adds a pair, so the list cannot fall behind.
+FOLD_COLLISIONS = frozenset({"komlo", "komoro"})
+
+
 def normalize_settlement(name: str) -> str:
-    """Accent-insensitive lookup key; Budapest kerület spellings unified
-    ("Budapest XIV. kerület" == "Budapest 14. ker.")."""
+    """Lookup key: accent-insensitive, Budapest kerület spellings unified
+    ("Budapest XIV. kerület" == "Budapest 14. ker.") — except for the names
+    that fold onto another settlement, which keep their accents. Every module
+    that keys a dict by settlement uses this, and a folded key let one of a
+    pair take the other's surgeries, pharmacies and bus stops ("Kömlo",
+    without its ő, then matches neither: a name nobody can place is not
+    guessed)."""
+    key = fold_settlement(name)
+    if key in FOLD_COLLISIONS:
+        return unicodedata.normalize("NFC", name.strip().lower())
+    return key
+
+
+def fold_settlement(name: str) -> str:
+    """The plain accent-folded key, collisions and all. Only for finding the
+    collisions (KshRef) and for keys that carry another discriminator, such
+    as the postal code of etl/address.py."""
     s = name.strip()
     # NEAK spellings vary: "Budapest XIV. kerület", "Budapest 14. ker.",
     # bare "Budapest 08" — all mean the same kerület
@@ -66,9 +87,13 @@ class KshRef:
         self.by_name = {e["name"]: e for e in entries}
         keys: dict[str, list[dict]] = {}
         for e in entries:
-            keys.setdefault(normalize_settlement(e["name"]), []).append(e)
+            keys.setdefault(fold_settlement(e["name"]), []).append(e)
         self.by_key = {k: v[0] for k, v in keys.items() if len(v) == 1}
         self.collided = {k: v for k, v in keys.items() if len(v) > 1}
+        unknown = set(self.collided) - FOLD_COLLISIONS
+        if unknown:
+            raise ParseError(f"settlement names folding together: {sorted(unknown)}; "
+                             "add them to FOLD_COLLISIONS in parse_ksh.py")
         # county populations: Budapest counted once, via its aggregate row
         self.county_population: dict[str, int] = {}
         for e in entries:
@@ -81,12 +106,12 @@ class KshRef:
 
     def lookup(self, name: str) -> dict | None:
         name = name.strip()
-        hit = self.by_name.get(name) or self.by_key.get(normalize_settlement(name))
+        hit = self.by_name.get(name) or self.by_key.get(fold_settlement(name))
         if hit:
             return hit
         # a folded key two places share: the accents the source did write
         # decide — "Kömlo" keeps its ö, which only Kömlő has
-        options = [e for e in self.collided.get(normalize_settlement(name), [])
+        options = [e for e in self.collided.get(fold_settlement(name), [])
                    if len(e["name"]) == len(name)
                    and all(a == b for a, b in zip(name, e["name"]) if not a.isascii())]
         return options[0] if len(options) == 1 else None

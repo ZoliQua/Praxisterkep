@@ -7,7 +7,10 @@ that host no surgery at all.
 
 Source: the OpenStreetMap place nodes already cached for the city layer
 (data/geo/cities_overpass_cache.json) — one node per city, town and village,
-matched to the KSH gazetteer by normalised name. Budapest's 23 districts are
+matched to the KSH gazetteer by the KSH code OSM carries (ksh_ref), else by
+the exact name, and only then by the accent-folded name, and that only where
+it is unique: Kömlő and Komló, Komoró and Kömörő fold together, and the first
+of each pair once handed its point to the other. Budapest's 23 districts are
 not place nodes, so their centre comes from the bounding box of the district
 boundary relation cached for the Budapest layer.
 
@@ -27,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from parse_dental import ParseError
-from parse_ksh import load_reference, normalize_settlement
+from parse_ksh import fold_settlement, load_reference, normalize_settlement
 
 ROOT = Path(__file__).resolve().parent.parent
 GEO_DIR = ROOT / "data" / "geo"
@@ -39,17 +42,42 @@ ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 
          "XXII": 22, "XXIII": 23}
 
 
-def place_points() -> dict[str, tuple[float, float]]:
+class Places:
+    """The OSM place nodes, looked up by KSH code, exact name, folded name."""
+
+    def __init__(self, elements: list[dict]):
+        self.by_code: dict[str, tuple[float, float]] = {}
+        self.by_name: dict[str, list[tuple[float, float]]] = {}
+        self.by_fold: dict[str, list[tuple[float, float]]] = {}
+        for el in elements:
+            tags = el.get("tags", {})
+            name = tags.get("name")
+            if not name or el.get("lat") is None:
+                continue
+            point = (el["lat"], el["lon"])
+            if tags.get("ksh_ref"):
+                self.by_code.setdefault(tags["ksh_ref"].strip(), point)
+            self.by_name.setdefault(name.strip(), []).append(point)
+            self.by_fold.setdefault(fold_settlement(name), []).append(point)
+
+    def find(self, ksh_id: str, name: str) -> tuple[float, float] | None:
+        if ksh_id in self.by_code:
+            return self.by_code[ksh_id]
+        exact = self.by_name.get(name, [])
+        if len(exact) == 1:
+            return exact[0]
+        if exact:
+            return None  # two places of one name: no guess
+        folded = self.by_fold.get(fold_settlement(name), [])
+        return folded[0] if len(folded) == 1 else None
+
+
+def place_points() -> Places:
     cache = GEO_DIR / "cities_overpass_cache.json"
     if not cache.exists():
         raise ParseError(f"{cache} is missing; run fetch_geo.py first")
     data = json.loads(cache.read_text(encoding="utf-8"))
-    out: dict[str, tuple[float, float]] = {}
-    for el in data.get("elements", []):
-        name = el.get("tags", {}).get("name")
-        if name and el.get("lat") is not None:
-            out.setdefault(normalize_settlement(name), (el["lat"], el["lon"]))
-    return out
+    return Places(data.get("elements", []))
 
 
 def budapest_points() -> dict[str, tuple[float, float]]:
@@ -78,14 +106,16 @@ def build() -> dict:
     ksh = load_reference()
     if ksh is None:
         raise ParseError("the KSH gazetteer is missing")
-    points = {**place_points(), **budapest_points()}
+    places = place_points()
+    capital = budapest_points()
 
     features = []
     missing: list[str] = []
     for e in ksh.entries:
         if e["name"] == "Budapest" and not e["isDistrictOfCapital"]:
             continue
-        point = points.get(normalize_settlement(e["name"]))
+        point = (capital.get(normalize_settlement(e["name"])) if e["isDistrictOfCapital"]
+                 else places.find(e["kshId"], e["name"]))
         if point is None:
             missing.append(e["name"])
             continue

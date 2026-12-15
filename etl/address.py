@@ -54,7 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from parse_ksh import normalize_settlement
+from parse_ksh import fold_settlement
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(__file__).resolve().parent / "address_cache.json"
@@ -444,7 +444,9 @@ def place_key(settlement: str, postal: str) -> str:
     "Budapest 04.", the GP vacancy list "Budapest IV. kerület" — and a
     surgery on Örs vezér tere must not get two spellings because of it.
     """
-    return f"{postal} {normalize_settlement(settlement)}"
+    # the postal code tells Komló from Kömlő, so the plain fold is safe here
+    # and keeps the pinned decisions of etl/address_cache.json
+    return f"{postal} {fold_settlement(settlement)}"
 
 
 def _key(settlement: str, postal: str, raw: str) -> str:
