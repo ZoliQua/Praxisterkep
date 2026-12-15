@@ -102,7 +102,8 @@ INDICATORS = {
     "TYWA201": ("ageingIndex", ("district", "county")),
     "TYWJ106": ("publicWorkPer1000", ("district", "county")),
 }
-CAPITAL_CODE = "1357"      # Budapest as one settlement
+LEVEL_FIELD = {"settlement": "TELEP", "district": "JARAS", "county": "MEGYE"}
+CAPITAL_CODE = "1357"     # Budapest as one settlement
 CAPITAL_DISTRICT = "999"   # and as one járás
 # KSH's settlement layer is the 2025 settlement map: 3154 + the capital
 MIN_SETTLEMENTS = 3100
@@ -137,23 +138,20 @@ def fetch() -> dict[str, bytes]:
     years = {r["attributes"]["MUTATO_KOD"]: r["attributes"]
              for r in json.loads(catalogue.content)["features"]}
     # KSH sometimes drops an indicator from the catalogue while its layer still
-    # answers (2026-11: the four GP indicators TYWJ001/011/012/013). The years
-    # and label then come from the newest archived catalogue that listed it,
-    # kept apart in their own file so the raw catalogue stays as KSH sent it.
-    missing = [c for c in INDICATORS if c not in years]
-    if missing:
-        carried = carried_catalogue(missing)
-        lost = [c for c in missing if c not in carried]
-        if lost:
-            raise ParseError(f"KSH no longer lists indicator(s) {', '.join(lost)}, "
-                             "and no archived catalogue does either")
-        print(f"  WARNING: KSH's catalogue no longer lists {', '.join(missing)}; "
-              "using the years of the last archived catalogue that did")
+    # answers (2026-11: the four GP indicators TYWJ001/011/012/013), or lists
+    # it again with a level's years blank (2026-12: TYWJ001 without TELEP,
+    # while the settlement layer serves 2015-2025). The missing years and
+    # label then come from the newest archived catalogue that had them, kept
+    # apart in their own file so the raw catalogue stays as KSH sent it.
+    needed = {c: [LEVEL_FIELD[lvl] for lvl in levels] for c, (_, levels) in INDICATORS.items()}
+    gaps = fill_catalogue_gaps(years, needed)
+    if gaps:
+        print(f"  WARNING: KSH's catalogue lacks the years of {', '.join(gaps)}; "
+              "using those of the last archived catalogue that had them")
         out["INDIKATOR1_carried.json"] = json.dumps(
-            {"features": [{"attributes": carried[c]} for c in sorted(carried)]},
+            {"features": [{"attributes": years[c]} for c in sorted(gaps)]},
             ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
-        years.update(carried)
-    level_field = {"settlement": "TELEP", "district": "JARAS", "county": "MEGYE"}
+    level_field = LEVEL_FIELD
     for code, (_, levels) in INDICATORS.items():
         for level in levels:
             layer, name_field = LAYERS[level]
@@ -200,8 +198,39 @@ def archive(files: dict[str, bytes]) -> Path:
     return folder
 
 
-def carried_catalogue(codes: list[str], raw: Path | None = None) -> dict[str, dict]:
-    """The catalogue rows of `codes` from the newest archive that still had them."""
+def fill_catalogue_gaps(rows: dict[str, dict], needed: dict[str, list[str]],
+                        raw: Path | None = None) -> list[str]:
+    """Fill the codes missing from `rows`, or blank in a field of `needed`,
+    from the archive; return the codes that had a gap.
+
+    Only the absent or blank fields are taken over — what KSH lists today
+    stays. A gap no archive can fill fails the run rather than skip a level.
+    """
+    def blank(code: str) -> list[str]:
+        row = rows.get(code)
+        return list(needed[code]) if row is None else [f for f in needed[code] if not row.get(f)]
+
+    gaps = [c for c in needed if blank(c)]
+    if not gaps:
+        return []
+    carried = carried_catalogue(gaps, raw, needed)
+    lost = [c for c in gaps if c not in carried]
+    if lost:
+        raise ParseError(f"KSH's catalogue lacks the years of {', '.join(lost)}, "
+                         "and no archived catalogue has them either")
+    for code in gaps:
+        if code not in rows:
+            rows[code] = dict(carried[code])
+        else:
+            for f in blank(code):
+                rows[code][f] = carried[code][f]
+    return gaps
+
+
+def carried_catalogue(codes: list[str], raw: Path | None = None,
+                      needed: dict[str, list[str]] | None = None) -> dict[str, dict]:
+    """The catalogue rows of `codes` from the newest archive that still had
+    them — with every field of `needed` filled, where that is given."""
     found: dict[str, dict] = {}
     for manifest in sorted((raw or RAW).glob("*/manifest.json"), reverse=True):
         files = read_archive(manifest.parent)
@@ -209,9 +238,13 @@ def carried_catalogue(codes: list[str], raw: Path | None = None) -> dict[str, di
             if name not in files:
                 continue
             for f in json.loads(files[name])["features"]:
-                code = f["attributes"]["MUTATO_KOD"]
-                if code in codes and code not in found:
-                    found[code] = f["attributes"]
+                a = f["attributes"]
+                code = a["MUTATO_KOD"]
+                if code not in codes or code in found:
+                    continue
+                if needed and not all(a.get(x) for x in needed.get(code, [])):
+                    continue
+                found[code] = a
         if len(found) == len(codes):
             break
     return found

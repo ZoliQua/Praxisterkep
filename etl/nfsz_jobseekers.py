@@ -40,9 +40,11 @@ import argparse
 import json
 import re
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
+import certifi
 import openpyxl
 import requests
 
@@ -72,12 +74,25 @@ COLUMNS = {3: ("registered", "Nyilvántar"), 4: ("longTerm", "365"),
            5: ("benefit", "Járadék"), 6: ("assistance", "Segély"),
            7: ("supported", "FHT"), 8: ("workingAge", "Munkav")}
 MIN_MATCHED = 3150
+# nfsz.munka.hu sends its leaf certificate without the intermediates; the
+# missing ones are kept here (see the file's header) and added to certifi's
+# roots, so the connection is verified as before — never verify=False
+CHAIN = Path(__file__).resolve().parent / "certs" / "e-szigno-2025-chain.pem"
+
+
+def _ca_bundle() -> str:
+    """certifi's roots plus the intermediates NFSZ leaves out, as one file."""
+    path = Path(tempfile.gettempdir()) / "nfsz-ca-bundle.pem"
+    path.write_text(Path(certifi.where()).read_text(encoding="utf-8") + "\n"
+                    + CHAIN.read_text(encoding="utf-8"), encoding="utf-8")
+    return str(path)
 
 
 def documents() -> list[dict]:
     resp = requests.post(API, data={"documentTitle": "", "dateFrom": "", "dateTo": "",
                                     "id": 11, "name": "statistics_filter_documents",
-                                    "type": "all"}, headers=HEADERS, timeout=120)
+                                    "type": "all"}, headers=HEADERS, timeout=120,
+                         verify=_ca_bundle())
     resp.raise_for_status()
     out = []
     for doc in resp.json():
@@ -101,7 +116,8 @@ def fetch(docs: list[dict]) -> list[Path]:
     for doc in docs:
         path = RAW / f"{doc['month']}.xlsx"
         if not path.exists():
-            resp = requests.get(doc["url"], headers=HEADERS, timeout=180)
+            resp = requests.get(doc["url"], headers=HEADERS, timeout=180,
+                                verify=_ca_bundle())
             resp.raise_for_status()
             path.write_bytes(resp.content)
             print(f"  archived {path.name} ({len(resp.content) / 1e3:.0f} KB)")

@@ -32,3 +32,35 @@ def test_carried_file_is_read_again(tmp_path):
 def test_unknown_code_is_not_invented(tmp_path):
     _archive(tmp_path, "2026-10-18", [{"MUTATO_KOD": "TYWA001"}])
     assert ksh_timea.carried_catalogue(["TYWJ999"], tmp_path) == {}
+
+
+def test_row_with_a_blank_level_is_passed_over(tmp_path):
+    # 2026-12: KSH lists TYWJ001 again, but with TELEP empty while the
+    # settlement layer still answers — such a row cannot supply the years
+    _archive(tmp_path, "2026-11-20", [{"MUTATO_KOD": "TYWJ001", "TELEP": "2025", "JARAS": "2025"}],
+             name="INDIKATOR1_carried.json")
+    _archive(tmp_path, "2026-12-02", [{"MUTATO_KOD": "TYWJ001", "TELEP": None, "JARAS": "2025"}])
+    got = ksh_timea.carried_catalogue(["TYWJ001"], tmp_path, {"TYWJ001": ["TELEP", "JARAS"]})
+    assert got["TYWJ001"]["TELEP"] == "2025"
+
+
+def test_blank_levels_are_filled_from_the_archive(tmp_path):
+    _archive(tmp_path, "2026-11-20", [{"MUTATO_KOD": "TYWJ001", "TELEP": "2015,2025",
+                                       "JARAS": "2015", "MUTATO_MEGNEV": "old"}],
+             name="INDIKATOR1_carried.json")
+    current = {"TYWJ001": {"MUTATO_KOD": "TYWJ001", "TELEP": None, "JARAS": "2015,2025",
+                           "MUTATO_MEGNEV": "new"}}
+    gaps = ksh_timea.fill_catalogue_gaps(current, {"TYWJ001": ["TELEP", "JARAS"]}, tmp_path)
+    assert gaps == ["TYWJ001"]
+    # only the blank field is taken over; what KSH lists today stays
+    assert current["TYWJ001"] == {"MUTATO_KOD": "TYWJ001", "TELEP": "2015,2025",
+                                  "JARAS": "2015,2025", "MUTATO_MEGNEV": "new"}
+
+
+def test_a_gap_no_archive_can_fill_fails(tmp_path):
+    import pytest
+    from parse_dental import ParseError
+    _archive(tmp_path, "2026-11-20", [{"MUTATO_KOD": "TYWJ001", "TELEP": None}])
+    with pytest.raises(ParseError):
+        ksh_timea.fill_catalogue_gaps({"TYWJ001": {"MUTATO_KOD": "TYWJ001", "TELEP": None}},
+                                      {"TYWJ001": ["TELEP"]}, tmp_path)
