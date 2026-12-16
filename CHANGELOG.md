@@ -5,6 +5,17 @@ A projekt nevezetes változásai. A formátum a
 verziószámozás a [Semantic Versioning](https://semver.org/lang/hu/) szerint
 történik. Minden verzióhoz git-címke (`vX.Y.Z`) tartozik.
 
+## [1.60.4] - 2026-12-16
+
+### Javítva
+- **Kedvezményezett települések** — a 105/2015. (IV. 23.) Korm. rendelet
+  listájában Komoró és Kömörő (mindkettő Szabolcs-Szatmár-Bereg megyében)
+  ékezet nélkül ugyanazt a kulcsot kapta, ezért egy bejegyzéssé olvadt: a
+  lista 1623 települést mutatott 1624 helyett. A két település jelzője a
+  rendeletben azonos, így egyetlen település adata sem változik; a lista
+  most mindkettőt külön tartalmazza, ugyanazzal a szabállyal, amely az
+  1.60.3-ban a többi párosítást javította.
+
 ## [1.60.3] - 2026-12-15
 
 ### Javítva
