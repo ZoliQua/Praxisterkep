@@ -53,3 +53,15 @@ def test_parse_refuses_a_page_that_lost_its_rows():
 def test_parse_refuses_a_page_without_the_annex_tables():
     with pytest.raises(ParseError, match="two annex tables"):
         parse(HEAD + "<table><tr><td>semmi</td></tr></table>" + TAIL)
+
+
+def test_settlements_that_fold_together_keep_separate_entries():
+    # Komoró and Kömörő fold onto one key; both are on the real list, in one county
+    rows = [["0", "Szabolcs-Szatmár-Bereg megye", "Komoró", "1", "0"], ["1", "", "Kömörő", "0", "1"]]
+    rows += [[str(i), "", f"Falu{i}", "1", "0"] for i in range(2, 1100)]
+    out = parse(_page(rows, _bulk("Ideiglenes", "Zala megye", 350)))
+    a = out["settlements"][f"{county_key('Szabolcs-Szatmár-Bereg')}|{normalize('Komoró')}"]
+    b = out["settlements"][f"{county_key('Szabolcs-Szatmár-Bereg')}|{normalize('Kömörő')}"]
+    assert (a["n"], a["s"], a["u"]) == ("Komoró", 1, 0)
+    assert (b["n"], b["s"], b["u"]) == ("Kömörő", 0, 1)
+    assert normalize("Bácsszőlős") == "bacsszolos"  # everything else still folds

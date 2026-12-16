@@ -30,6 +30,8 @@ from pathlib import Path
 
 import requests
 
+from parse_ksh import FOLD_COLLISIONS
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "kedvezmenyezett.json"
 RAW = ROOT / "data" / "raw" / "kedvezmenyezett"
@@ -45,9 +47,16 @@ class ParseError(Exception):
 
 
 def normalize(name: str) -> str:
+    """Accent-folded settlement key, except for the names that fold onto
+    another settlement (FOLD_COLLISIONS in parse_ksh.py), which keep their
+    accents: Komoró and Kömörő are both in Szabolcs-Szatmár-Bereg and both on
+    the list, and until 2026-12 the folded key merged them into one entry."""
     text = unicodedata.normalize("NFD", (name or "").lower())
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
-    return re.sub(r"[^a-z0-9]", "", text)
+    key = re.sub(r"[^a-z0-9]", "", text)
+    if key in FOLD_COLLISIONS:
+        return unicodedata.normalize("NFC", (name or "").strip().lower())
+    return key
 
 
 def county_key(county: str) -> str:
@@ -75,7 +84,7 @@ def _rows(table: str) -> list[list[str]]:
     return out
 
 
-def parse(page: str) -> dict:
+def parse(page: str, fetched: str | None = None) -> dict:
     tables = re.findall(r"<table.*?</table>", page, re.DOTALL)
     if len(tables) < 2:
         raise ParseError(f"expected the two annex tables, found {len(tables)}")
@@ -120,7 +129,7 @@ def parse(page: str) -> dict:
         "schemaVersion": SCHEMA_VERSION,
         "source": "105/2015. (IV. 23.) Korm. rendelet 2. és 3. melléklete",
         "sourceUrl": SOURCE_URL,
-        "fetched": date.today().isoformat(),
+        "fetched": fetched or date.today().isoformat(),
         "counts": {**counts, "settlements": len(settlements)},
         "settlements": dict(sorted(settlements.items())),
     }
@@ -146,10 +155,12 @@ def guard(out: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default=SOURCE_URL)
+    parser.add_argument("--raw", type=Path, help="re-read an archived copy instead of fetching")
     args = parser.parse_args()
-    cache = RAW / f"105-2015_{date.today().isoformat()}.html"
+    cache = args.raw or RAW / f"105-2015_{date.today().isoformat()}.html"
     try:
-        out = parse(fetch(args.url, cache))
+        fetched = re.search(r"\d{4}-\d{2}-\d{2}", cache.name)
+        out = parse(fetch(args.url, cache), fetched.group() if fetched else None)
     except (ParseError, requests.RequestException) as exc:
         sys.exit(f"beneficiary settlements: {exc}")
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n",
