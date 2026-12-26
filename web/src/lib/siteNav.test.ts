@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import nav from './siteNav.json';
+import sections from './pageSections.json';
 import srcList from './sources.json';
 import hu from '../i18n/hu.json';
 import en from '../i18n/en.json';
@@ -17,10 +18,13 @@ const lookup = (dict: unknown, key: string): unknown =>
   );
 
 const allEntries = nav.entries;
-// a row marked "name" carries a proper name (a county), not an i18n key
+// a row marked "name" carries a proper name (a county), not an i18n key; a
+// "desc" row has a second key, the line under its label
 const allKeys = allEntries.flatMap((e) => [e.labelKey,
-  ...(e.children ?? []).filter((c) => c[2] !== 'name').map(([, k]) => k)]);
+  ...(e.children ?? []).filter((c) => c[2] !== 'name')
+    .flatMap(([, k, kind, desc]) => (kind === 'desc' ? [k, desc] : [k]))]);
 const allHrefs = allEntries.flatMap((e) => [e.href, ...(e.children ?? []).map(([h]) => h)]);
+const entry = (href: string) => allEntries.find((e) => e.href === href)!;
 
 describe('site navigation', () => {
   it('names every page the site has, in the order of the zooms', () => {
@@ -39,6 +43,17 @@ describe('site navigation', () => {
       'utf8')).counties as { name: string }[]).map((c) => c.name));
     expect(new Set(names('/megye.html?m='))).toEqual(counties);
     expect(new Set(names('/telepules/#m-'))).toEqual(counties);
+  });
+
+  it('lists the analysis parts of the page\'s side menu, each with a line, then the whole page', () => {
+    const rows = entry('/elemzo.html').children ?? [];
+    const parts = sections.analysis.map((p) => p.key);
+    const described = rows.filter((c) => c[2] === 'desc');
+    expect(described.map(([h]) => h)).toEqual(parts.map((k) => `/elemzo.html#csoport-${k}`));
+    expect(described.map(([, k]) => k)).toEqual(parts.map((k) => `analysis.group.${k}`));
+    expect(described.map(([, , , d]) => d)).toEqual(parts.map((k) => `nav.part.${k}`));
+    expect(rows[rows.length - 1]).toEqual(['/elemzo.html', 'nav.analysisAll', 'all']);
+    expect(rows).toHaveLength(parts.length + 1);
   });
 
   it('keeps the register comparison out of the menu', () => {

@@ -52,7 +52,16 @@
     "districtVulnerable": "The most vulnerable districts",
     "europe": "Europe",
     "internal": "Internal",
-    "internalTitle": "Back to the internal analysis site (belso.praxisterkep.hu)"
+    "internalTitle": "Back to the internal analysis site (belso.praxisterkep.hu)",
+    "analysisAll": "All analyses",
+    "part": {
+      "national": "trends, GPs and dentists, coverage",
+      "changes": "year by year, month by month",
+      "future": "vacancy risk, survival, a year from now, grants",
+      "districts": "mortality, income, population, associations",
+      "access": "on-call and ambulance, distance, driving time, bus",
+      "settlements": "composite index, cross-sections, care deserts"
+    }
   },
   "theme": {
     "toLight": "Light mode",

@@ -1,7 +1,8 @@
 // The top bar, grouped. Ten flat links had stopped fitting on a laptop and
 // were scrolling sideways; now five entries carry their sections in a
 // dropdown, "Térkép" with the zooms under it (highlights, the twenty counties,
-// the járás, the settlements of each county). A group whose label is itself a
+// the járás, the settlements of each county), "Elemző" its six parts with a
+// line on what each holds. A group whose label is itself a
 // destination stays clickable — "Térkép" goes to the map whether or not you
 // open its submenu.
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -13,13 +14,22 @@ export interface NavEntry {
   /** href of the group itself: an anchor on this page or another page */
   href: string;
   labelKey: string;
-  /** [href, labelKey] links; a third element "group" makes the row a
-   *  heading of the links under it (the analysis page's 22 sections), and
-   *  "name" marks a label that is a proper name, not a key (the counties) */
-  children?: readonly (readonly [string, string] | readonly [string, string, string])[];
+  /** [href, labelKey] links. A third element changes the row: "group" makes
+   *  it a heading of the links under it (the zooms under Térkép), "name"
+   *  marks a label that is a proper name, not a key (the counties), "desc"
+   *  adds a line under the label, whose key is the fourth element (the
+   *  analysis page's parts), and "all" is the closing link to the whole page */
+  children?: readonly NavChild[];
 }
 
-type Child = NonNullable<NavEntry['children']>[number];
+export type NavChild =
+  | readonly [string, string]
+  | readonly [string, string, 'group' | 'name' | 'all']
+  | readonly [string, string, 'desc', string];
+
+type Child = NavChild;
+
+const ROW_CLASS: Partial<Record<string, string>> = { group: 'topnav__subhead', all: 'topnav__all' };
 
 /** A row's text: a county is its own name in every language. */
 const childLabel = (c: Child) => (c[2] === 'name' ? c[1] : t(c[1]));
@@ -129,8 +139,15 @@ export function NavMenu({ entries }: { entries: readonly NavEntry[] }) {
                   <div key={col[0][0]}
                     className={`topnav__subcol${col.some((c) => c[2] === 'name') ? ' topnav__subcol--names' : ''}`}>
                     {col.map((c, j) => (
-                      <a key={j} href={c[0]} className={c[2] === 'group' ? 'topnav__subhead' : undefined}
-                        onClick={done}>{childLabel(c)}</a>
+                      <a key={j} href={c[0]} className={c[2] ? ROW_CLASS[c[2]] : undefined}
+                        onClick={done}>
+                        {c[3] === undefined ? childLabel(c) : (
+                          <>
+                            <span className="topnav__label">{t(c[1])}</span>
+                            <span className="topnav__desc">{t(c[3])}</span>
+                          </>
+                        )}
+                      </a>
                     ))}
                   </div>
                 ))}
