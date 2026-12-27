@@ -97,14 +97,19 @@ def read(zf: zipfile.ZipFile, name: str, **kwargs) -> pd.DataFrame:
         return pd.read_csv(io.TextIOWrapper(fh, encoding="utf-8"), **kwargs)
 
 
-def reference_day(calendar_dates: pd.DataFrame) -> int:
+def reference_day(calendar_dates: pd.DataFrame, start: int | None = None,
+                  end: int | None = None) -> int:
     """An ordinary Wednesday inside the feed's validity window.
 
     Wednesday avoids both the weekend and the Monday/Friday school-transport
     peaks, and the second one in the window avoids the first days of a new
-    timetable period.
+    timetable period. The window is feed_info's start and end date, not the
+    span of calendar_dates: the feed of 2026-12-27 lists two weeks before
+    its own start, carrying a remnant of services with no trips, and the
+    second Wednesday of those had no departure anywhere.
     """
-    days = sorted(calendar_dates["date"].unique())
+    days = sorted(d for d in calendar_dates["date"].unique()
+                  if (start is None or d >= start) and (end is None or d <= end))
     wednesdays = [d for d in days
                   if dt.date(d // 10000, d // 100 % 100, d % 100).weekday() == 2]
     if not wednesdays:
@@ -193,7 +198,9 @@ def build(path: Path) -> dict:
         calendar_dates = read(zf, "calendar_dates.txt",
                               dtype={"service_id": str, "date": int,
                                      "exception_type": int})
-        day = int(reference_day(calendar_dates))
+        day = int(reference_day(calendar_dates, *(
+            int(feed_info[c][0]) if c in feed_info and str(feed_info[c][0]).isdigit() else None
+            for c in ("feed_start_date", "feed_end_date"))))
         running = set(calendar_dates.loc[
             (calendar_dates["date"] == day) & (calendar_dates["exception_type"] == 1),
             "service_id"])

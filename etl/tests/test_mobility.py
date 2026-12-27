@@ -78,3 +78,11 @@ def test_transit_score_counts_missing_services_and_thin_service():
 def test_weights_still_sum_to_one_after_the_rebalance():
     assert sum(composite.WEIGHTS.values()) == pytest.approx(1.0)
     assert "gpMin" in composite.WEIGHTS and "transit" in composite.WEIGHTS
+
+
+def test_the_reference_day_respects_the_feed_start_date():
+    # the 2026-12-27 feed: calendar_dates from 12-13, feed_start_date 12-27
+    days = list(range(20261213, 20261232)) + list(range(20270101, 20270121))
+    dates = pd.DataFrame({"date": days})
+    assert transit.reference_day(dates) == 20261223
+    assert transit.reference_day(dates, start=20261227) == 20270106
