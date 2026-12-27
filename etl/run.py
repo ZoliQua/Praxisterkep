@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -33,6 +34,14 @@ RAW_DIR = ROOT / "data" / "raw"
 # how old an archived EESZT register may be before a failed download stops
 # being an inconvenience and starts being stale data
 EESZT_MAX_AGE_DAYS = 45
+# EESZT, NFSZ and the NEAK waiting list do not answer GitHub's runners (EESZT
+# with 404 since 2026-10-18, the other two with connect timeouts). With
+# HU_SOURCES_LOCAL=1 (set in the monthly workflow) the run asks none of them
+# and builds from the registers etl/fetch_local.py archived from a Hungarian
+# connection, as long as the newest is within these limits.
+HU_SOURCES_LOCAL = os.environ.get("HU_SOURCES_LOCAL") == "1"
+WAITLIST_MAX_AGE_DAYS = 45
+NFSZ_MAX_AGE_MONTHS = 3  # NFSZ publishes a month or two behind
 
 
 def _tidy_addresses(parsed: dict[str, tuple[list, list, list]],
@@ -87,6 +96,31 @@ def _parse_kind(kind: str, raw: Path, month: str) -> tuple[list, list, list]:
         [],
         parse_gp.parse_registry(raw / "gp_registry.xls"),
     )
+
+
+def nfsz_age_problem(raw: Path, today: date | None = None) -> str | None:
+    """None if the newest archived NFSZ workbook is recent enough."""
+    today = today or date.today()
+    months = sorted(p.stem for p in raw.glob("????-??.xlsx"))
+    if not months:
+        return "no workbook archived"
+    y, m = map(int, months[-1].split("-"))
+    behind = (today.year - y) * 12 + today.month - m
+    if behind > NFSZ_MAX_AGE_MONTHS:
+        return f"newest workbook is {months[-1]}, {behind} months behind"
+    return None
+
+
+def waitlist_age_problem(raw: Path, today: date | None = None) -> str | None:
+    """None if the newest archived waiting-list fetch is recent enough."""
+    today = today or date.today()
+    dates = sorted(p.parent.name for p in raw.glob("????-??-??/tables.json"))
+    if not dates:
+        return "nothing archived"
+    age = (today - date.fromisoformat(dates[-1])).days
+    if age > WAITLIST_MAX_AGE_DAYS:
+        return f"newest fetch is {dates[-1]}, {age} days old"
+    return None
 
 
 def main() -> None:
@@ -197,6 +231,8 @@ def main() -> None:
         stale = []
         for name, entity in fetch_eeszt.ENTITIES.items():
             try:
+                if HU_SOURCES_LOCAL:
+                    raise RuntimeError("not asked from this runner (HU_SOURCES_LOCAL)")
                 fetch_eeszt.download(name, entity, size=500, sleep=1.0)
             except Exception as exc:  # the portal has bad days
                 # October 2026 is what this is for: the portal answered 404 for
@@ -220,6 +256,19 @@ def main() -> None:
         note = f"{build_eeszt.OUT.name}, registers of {eeszt_date}"
         return note + (f" — NOT refreshed today: {', '.join(stale)}" if stale else "")
 
+    def archived_hu(module_name, describe, newest_age):
+        """A Hungarian source the runner cannot reach: build from its archive."""
+        def run() -> str:
+            if not HU_SOURCES_LOCAL:
+                return simple(module_name, describe)()
+            module = __import__(module_name)
+            problem = newest_age(module.RAW)
+            if problem:
+                raise RuntimeError(f"{module_name}: {problem} — run etl/fetch_local.py")
+            result = module.build(offline=True)
+            return f"{write(module, result)}{describe(result)} (archived copy)"
+        return run
+
     def simple(module_name, describe=None, args=()):
         """A step that builds from its own inputs and writes its own file."""
         def run() -> str:
@@ -242,7 +291,7 @@ def main() -> None:
         import eeszt_history
         # fetch=True downloads only the snapshots that are not archived yet,
         # which is how the timeline picks up each new half year on its own
-        result = eeszt_history.build(fetch=True)
+        result = eeszt_history.build(fetch=not HU_SOURCES_LOCAL)
         st = write(eeszt_history, result)
         return (f"{st}, {result['stats']['snapshots']} snapshots, "
                 f"{result['stats']['unitsNewerThanWindow']} services under a "
@@ -399,9 +448,10 @@ def main() -> None:
                                        f"{r['years'][0]}–{r['years'][-1]}"),
              output=ROOT / "data" / "territorial.json"),
         Step("jobseekers", "registered jobseekers (NFSZ)",
-             simple("nfsz_jobseekers",
-                    describe=lambda r: f", {r['counts']['settlements']} settlements, "
-                                       f"latest {r['latest']}"),
+             archived_hu("nfsz_jobseekers",
+                         lambda r: f", {r['counts']['settlements']} settlements, "
+                                   f"latest {r['latest']}",
+                         nfsz_age_problem),
              output=ROOT / "data" / "jobseekers.json"),
         # NEAK's settlement and practice-right grants, followed through the
         # monthly archive to what became of each district
@@ -415,9 +465,10 @@ def main() -> None:
         # four from outside the NEAK registers (sources S-V); the two foreign
         # ones build from their archive, refreshed by hand on a new release
         Step("waitlist", "surgical waiting lists (NEAK)",
-             simple("waitlist",
-                    describe=lambda r: f", {r['stats']['lists']} lists of "
-                                       f"{r['stats']['procedures']} procedures"),
+             archived_hu("waitlist",
+                         lambda r: f", {r['stats']['lists']} lists of "
+                                   f"{r['stats']['procedures']} procedures",
+                         waitlist_age_problem),
              output=ROOT / "data" / "waitlist.json"),
         Step("hospital_access", "hospital access in Europe (Eurostat GISCO)",
              simple("hospital_access",

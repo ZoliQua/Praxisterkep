@@ -21,6 +21,11 @@ jobs:
         run: cd etl && python -m pytest -q
       - name: Run pipeline
         id: pipeline
+        # EESZT, NFSZ and the NEAK waiting list do not answer this runner:
+        # they are archived from a Hungarian connection by etl/fetch_local.py
+        # and built from data/raw/ here
+        env:
+          HU_SOURCES_LOCAL: "1"
         run: python etl/run.py
       # The supplements and analyses do not abort the run — but whatever did
       # rebuild is worth publishing, so the snapshot is committed first and
