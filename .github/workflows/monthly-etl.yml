@@ -19,6 +19,19 @@ jobs:
       - run: pip install -r etl/requirements.txt
       - name: Run ETL tests
         run: cd etl && python -m pytest -q
+      # the Hungarian sources are archived from the owner's Mac on the 1st
+      # (etl/fetch_local_monthly.sh); if this month's copy is not here yet,
+      # say so in an issue — the run itself goes on with the older archive
+      # until its age limit in etl/run.py stops it
+      - name: Check the local archive is from this month
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          month=$(date -u +%Y-%m)
+          if ls data/raw/eeszt/neak_finszolg_${month}-*.meta.json >/dev/null 2>&1; then exit 0; fi
+          title="Local fetch missing: ${month}"
+          if gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number' | grep -q .; then exit 0; fi
+          gh issue create --title "${title}" --body "No EESZT register of ${month} is archived. Run \`python etl/fetch_local.py\` on the Mac (or check \`~/Library/Logs/praxisterkep-fetch.log\`), then commit and push \`data/raw/\`. This run builds from the older archive."
       - name: Run pipeline
         id: pipeline
         # EESZT, NFSZ and the NEAK waiting list do not answer this runner:
