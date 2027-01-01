@@ -1,0 +1,17 @@
+{
+  "entityId": "NEAK_FINSZOLG.NEAK_FINSZOLG.K",
+  "date": "2027-01-01",
+  "fields": [
+    "SORSZAM",
+    "MEGYE_KOD",
+    "MEGYE",
+    "INTKOD",
+    "INEV",
+    "FINKOD",
+    "FINNEV",
+    "NNGYK9_KOD",
+    "TIP",
+    "ADOIGSZ_8"
+  ],
+  "totalRowCount": 33879
+}
